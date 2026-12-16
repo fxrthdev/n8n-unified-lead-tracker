@@ -1,0 +1,638 @@
+{
+  "name": "Unified Lead Intake & Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-social",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -400,
+        -64
+      ],
+      "id": "9534e6e1-027b-4007-8389-96777744cb71",
+      "name": "Social DM/Email Webhook",
+      "webhookId": "464a89d2-a07a-4fe0-a0ad-c2e26390c386"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -400,
+        -288
+      ],
+      "id": "068977c1-2d54-422d-a571-0f1ff6bb7f32",
+      "name": "Web Form Webhook",
+      "webhookId": "cedd538e-618d-41fa-9bf5-68c70213c5a8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date().toISOString();\n\nreturn items.map((item) => {\n  const data = item.json.body ?? item.json;\n\n  // Map different channel field names into one standard schema\n  const rawName = data.full_name ?? data.fullName ?? data.name ?? data.sender_name ?? '';\n  const rawEmail = data.email ?? data.from_email ?? data.sender_email ?? '';\n  const rawPhone = data.phone ?? data.contact_number ?? data.mobile ?? '';\n  const rawSource = data.source ?? data.channel ?? data.utm_source ?? 'unknown';\n  const rawMessage = data.message ?? data.body ?? data.notes ?? '';\n\n  const fullName = String(rawName).trim().replace(/\\s+/g, ' ');\n  const email = String(rawEmail).trim().toLowerCase();\n  const phone = String(rawPhone).trim();\n  const source = String(rawSource).trim().toLowerCase();\n  const message = String(rawMessage).trim();\n\n  const isValidEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\n\n  return {\n    json: {\n      full_name: fullName || 'Unknown',\n      email,\n      phone,\n      source,\n      message,\n      is_valid_email: isValidEmail,\n      received_at: now,\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -176
+      ],
+      "id": "3e9081cd-9c8c-4b97-a5f8-8adf7ecf536b",
+      "name": "Normalize Lead"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ebefb363-605a-4fd2-b1b7-6bd44f3c2894",
+              "leftValue": "={{ $json.is_valid_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        32,
+        -176
+      ],
+      "id": "c36af288-beae-4bc1-94d7-06fcef38a200",
+      "name": "Email Validation"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"ok\": false,\n  \"error\": \"A valid email address is required.\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        256,
+        -80
+      ],
+      "id": "ee46ed33-4ba4-4d6c-8de6-7e08652ece6d",
+      "name": "Respond 400 Invalid"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eefcfcf6-b80e-431a-8510-5d0157ed4b7f",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        -272
+      ],
+      "id": "5a52241d-97d4-49f8-9fc1-c4e96945ab83",
+      "name": "Lead Already Exists?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "full_name": "={{ $('Normalize Lead').item.json.full_name }}",
+            "email": "={{ $('Normalize Lead').item.json.email }}",
+            "phone": "={{ $('Normalize Lead').item.json.phone }}",
+            "source": "={{ $('Normalize Lead').item.json.source }}",
+            "status": "New",
+            "lead_count": "1",
+            "last_seen_at": "={{ $('Normalize Lead').item.json.received_at }}",
+            "first_seen_at": "={{ $('Normalize Lead').item.json.received_at }}",
+            "notes": "=[{{ $('Normalize Lead').item.json.received_at }} | {{ $('Normalize Lead').item.json.source }}] {{ $('Normalize Lead').item.json.message }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "full_name",
+              "displayName": "full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_count",
+              "displayName": "lead_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_seen_at",
+              "displayName": "first_seen_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen_at",
+              "displayName": "last_seen_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        -80
+      ],
+      "id": "ea14aafa-0156-459d-9bc0-23c33d940539",
+      "name": "Create New Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const existing = $('Find Lead by Email').item.json;\nconst incoming = $('Normalize Lead').item.json;\n\nconst previousCount = Number(existing.lead_count) || 1;\nconst newNote = `[${incoming.received_at} | ${incoming.source}] ${incoming.message}`;\nconst combinedNotes = existing.notes\n  ? `${existing.notes}\\n${newNote}`\n  : newNote;\n\nreturn [\n  {\n    json: {\n      full_name: incoming.full_name !== 'Unknown' ? incoming.full_name : existing.full_name,\n      email: existing.email,\n      phone: incoming.phone || existing.phone,\n      source: existing.source,\n      status: 'Returning',\n      lead_count: previousCount + 1,\n      first_seen_at: existing.first_seen_at,\n      last_seen_at: incoming.received_at,\n      notes: combinedNotes,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        -368
+      ],
+      "id": "174b9ecb-f8be-413f-a308-a5341a274855",
+      "name": "Merge Returning Lead"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email }}",
+            "full_name": "={{ $json.full_name }}",
+            "phone": "={{ $json.phone }}",
+            "source": "={{ $json.source }}",
+            "status": "={{ $json.status }}",
+            "lead_count": "={{ $json.lead_count }}",
+            "first_seen_at": "={{ $json.first_seen_at }}",
+            "last_seen_at": "={{ $json.last_seen_at }}",
+            "notes": "={{ $json.notes }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "full_name",
+              "displayName": "full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_count",
+              "displayName": "lead_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_seen_at",
+              "displayName": "first_seen_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_seen_at",
+              "displayName": "last_seen_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        928,
+        -368
+      ],
+      "id": "33747efc-906b-47a8-8dd5-2cf1704c9b16",
+      "name": "Update Returning Lead",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "email",
+              "lookupValue": "={{ $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        -272
+      ],
+      "id": "8131783b-5425-402b-97b5-a607deb1bad3",
+      "name": "Find Lead by Email",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"embeds\": [\n    {\n      \"title\": \"Lead Captured: {{ $json.status || 'Processed' }}\",\n      \"color\": 3447003,\n      \"fields\": [\n        { \"name\": \"Name\", \"value\": \"{{ $json.full_name || $('Normalize Lead').item.json.full_name }}\", \"inline\": true },\n        { \"name\": \"Email\", \"value\": \"{{ $json.email || $('Normalize Lead').item.json.email }}\", \"inline\": true },\n        { \"name\": \"Status\", \"value\": \"{{ $json.status || 'Processed' }}\", \"inline\": true },\n        { \"name\": \"Lead Count\", \"value\": \"{{ $json.lead_count || 1 }}\", \"inline\": true },\n        { \"name\": \"Source\", \"value\": \"{{ $json.source || $('Normalize Lead').item.json.source }}\", \"inline\": true },\n        { \"name\": \"Notes\", \"value\": \"{{ $json.notes || $('Normalize Lead').item.json.notes }}\" }\n      ]\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1152,
+        -240
+      ],
+      "id": "ddb103a0-305a-4e1b-9d86-dc2d5bab137a",
+      "name": "Send Discord Alert"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"ok\": true,\n  \"email\": \"{{ $('Normalize Lead').item.json.email }}\",\n  \"status\": \"{{ $('Create New Lead').isExecuted ? 'New' : 'Returning' }}\",\n  \"message\": \"Lead processed successfully\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1376,
+        -240
+      ],
+      "id": "fa259e65-539f-46d3-b151-bb0e7f490e41",
+      "name": "Respond 200 OK"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Social DM/Email Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Form Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lead": {
+      "main": [
+        [
+          {
+            "node": "Email Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Validation": {
+      "main": [
+        [
+          {
+            "node": "Find Lead by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead Already Exists?": {
+      "main": [
+        [
+          {
+            "node": "Merge Returning Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create New Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Returning Lead": {
+      "main": [
+        [
+          {
+            "node": "Update Returning Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Lead by Email": {
+      "main": [
+        [
+          {
+            "node": "Lead Already Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Lead": {
+      "main": [
+        [
+          {
+            "node": "Send Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Returning Lead": {
+      "main": [
+        [
+          {
+            "node": "Send Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Discord Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "00000000-0000-0000-0000-000000000000",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

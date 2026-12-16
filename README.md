@@ -1,0 +1,51 @@
+# Unified Lead Intake & Tracker
+
+An **n8n** workflow that receives leads from web forms and social DMs/emails, normalizes the data, validates emails, keeps one row per email in **Google Sheets**, and sends alerts to **Discord**.
+
+## How It Works
+1. **Webhook Triggers:** Receives incoming JSON payloads via `POST /webhook/lead-intake` or `POST /webhook/lead-social`.
+2. **Normalize Lead:** Maps different field names (`name` / `full_name`, `email` / `sender_email`, `message` / `body`, etc.) into one consistent format, trims whitespace, lowercases emails, and adds an ISO timestamp.
+3. **Email Validation:** Checks if the email is valid. Invalid emails immediately return `400 Bad Request`.
+4. **Save or Merge Returning Leads (`Google Sheets`):**
+   * **New email:** Adds a new row with `status: New` and `lead_count: 1`.
+   * **Existing email:** Updates the matching row instead of creating a duplicate—bumping `lead_count`, setting `status: Returning`, updating `last_seen_at`, and appending a timestamped line to `notes`.
+5. **Discord Alert & Response:** Sends a Discord embed notification and returns `200 OK` JSON.
+
+## Google Sheets Setup
+Create a sheet tab named **`Leads`** with these headers in Row 1:
+
+`full_name` | `email` | `phone` | `source` | `status` | `lead_count` | `first_seen_at` | `last_seen_at` | `notes`
+
+## Setup
+1. Run n8n with persistent storage (if starting via Docker):
+   ```bash
+   docker run -d --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
+    ```
+2. Open http://localhost:5678 and import **`Unified Lead Intake & Tracker.json`**.
+
+3. Connect your `Google Sheets OAuth2 credential`, select your spreadsheet in the `Google Sheets` nodes, and add your `Discord webhook URL` in `Send Discord Alert`.
+
+4. Save and activate the workflow.
+
+## Example Test Request
+```bash
+curl -X POST http://localhost:5678/webhook/lead-intake \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Jane Doe",
+    "email": "jane@example.com",
+    "phone": "+15550192834",
+    "source": "web_form",
+    "message": "Initial website inquiry"
+  }'
+```
+## Screenshots
+
+Workflow Canvas
+![Workflow Canvas](assets/workflow-canvas.png)
+
+Google Sheets Output
+![Google Sheets Output](assets/google-sheets-output.png)
+
+Discord Notification
+![Discord Notification](assets/discord-alert.png)
