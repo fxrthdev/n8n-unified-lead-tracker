@@ -1,15 +1,15 @@
 # Unified Lead Intake & Tracker
 
-An **n8n** workflow that receives leads from web forms and social DMs/emails, normalizes the data, validates emails, keeps one row per email in **Google Sheets**, and sends alerts to **Discord**.
+An **n8n** workflow that receives leads from web forms and social DMs/emails, normalizes the data, validates emails, keeps one row per email in **Google Sheets**, and sends alerts to **Discord** (easily swappable for **Slack** or another webhook destination).
 
 ## How It Works
 1. **Webhook Triggers:** Receives incoming JSON payloads via `POST /webhook/lead-intake` or `POST /webhook/lead-social`.
 2. **Normalize Lead:** Maps different field names (`name` / `full_name`, `email` / `sender_email`, `message` / `body`, etc.) into one consistent format, trims whitespace, lowercases emails, and adds an ISO timestamp.
 3. **Email Validation:** Checks if the email is valid. Invalid emails immediately return `400 Bad Request`.
 4. **Save or Merge Returning Leads (`Google Sheets`):**
-   * **New email:** Adds a new row with `status: New` and `lead_count: 1`.
-   * **Existing email:** Updates the matching row instead of creating a duplicate—bumping `lead_count`, setting `status: Returning`, updating `last_seen_at`, and appending a timestamped line to `notes`.
-5. **Discord Alert & Response:** Sends a Discord embed notification and returns `200 OK` JSON.
+   - **New email:** Adds a new row with `status: New` and `lead_count: 1`.
+   - **Existing email:** Updates the matching row instead of creating a duplicate, bumping `lead_count`, setting `status: Returning`, updating `last_seen_at`, and appending a timestamped line to `notes`.
+5. **Discord Alert & Response:** Sends a Discord embed notification (or swap the **`Send Discord Alert`** node for a **Slack** node/webhook) and returns `200 OK` JSON.
 
 ## Google Sheets Setup
 Create a sheet tab named **`Leads`** with these headers in Row 1:
@@ -24,7 +24,7 @@ Create a sheet tab named **`Leads`** with these headers in Row 1:
      docker run -d --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
      ```
 2. Import **`Unified Lead Intake & Tracker.json`**.
-3. Connect your **Google Sheets OAuth2** credential, select your spreadsheet in the **Google Sheets** nodes, and add your **Discord webhook URL** in **Send Discord Alert**.
+3. Connect your **Google Sheets OAuth2** credential, select your spreadsheet in the **Google Sheets** nodes, and add your **Discord webhook URL** in **Send Discord Alert** (or swap it for Slack).
 4. Save and activate the workflow.
 
 ## Example Test Request
@@ -40,6 +40,13 @@ curl -X POST <your-n8n-url>/webhook/lead-intake \
     "message": "Initial website inquiry"
   }'
 ```
+## Swapping Discord for Another Notification App
+The rest of the workflow stays unchanged: only replace the **`Send Discord Alert`** node:
+1. Delete the **`Send Discord Alert`** node.
+2. Add your preferred notification node (e.g., **Slack**, **Telegram**, **Gmail/SMTP**, **Microsoft Teams**, or an **HTTP Request** node with an incoming webhook URL) in its place.
+3. Connect the **`Create New Lead`** and **`Update Returning Lead`** outputs into your new node, and connect its output to **`Respond 200 OK`**.
+4. Map the normalized fields (`full_name`, `email`, `status`, `lead_count`, `source`, `notes`) into your message template.
+   
 ## Connecting Real Lead Sources (Production)
 Because `localhost:5678` is only reachable on your machine, expose n8n publicly before connecting live tools:
 - **Testing / Demos:** Use a tunnel like **ngrok** or **Cloudflare Tunnel** to get a temporary HTTPS URL.
