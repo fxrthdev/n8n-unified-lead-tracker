@@ -41,11 +41,11 @@ curl -X POST http://localhost:5678/webhook/lead-intake \
 ```
 ## Screenshots
 
-Workflow Canvas
+### Workflow Canvas
 ![Workflow Canvas](assets/workflow-canvas.png)
 
-Google Sheets Output
+### Google Sheets Output
 ![Google Sheets Output](assets/google-sheets-output.png)
 
-Discord Notification
+### Discord Notification
 ![Discord Notification](assets/discord-alert.png)
