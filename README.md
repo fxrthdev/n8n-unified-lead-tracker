@@ -17,19 +17,20 @@ Create a sheet tab named **`Leads`** with these headers in Row 1:
 `full_name` | `email` | `phone` | `source` | `status` | `lead_count` | `first_seen_at` | `last_seen_at` | `notes`
 
 ## Setup
-1. Run n8n with persistent storage (if starting via Docker):
-   ```bash
-   docker run -d --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
-    ```
-2. Open http://localhost:5678 and import **`Unified Lead Intake & Tracker.json`**.
-
-3. Connect your `Google Sheets OAuth2 credential`, select your spreadsheet in the `Google Sheets` nodes, and add your `Discord webhook URL` in `Send Discord Alert`.
-
+1. **Open n8n:**
+   - **n8n Cloud:** Log in to your workspace URL (e.g., `https://<your-workspace>.app.n8n.cloud`).
+   - **Self-Hosted (Docker):** Run n8n with persistent storage and open `http://localhost:5678`:
+     ```bash
+     docker run -d --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n n8nio/n8n
+     ```
+2. Import **`Unified Lead Intake & Tracker.json`**.
+3. Connect your **Google Sheets OAuth2** credential, select your spreadsheet in the **Google Sheets** nodes, and add your **Discord webhook URL** in **Send Discord Alert**.
 4. Save and activate the workflow.
 
 ## Example Test Request
+Replace `<your-n8n-url>` with your n8n Cloud URL or `http://localhost:5678`:
 ```bash
-curl -X POST http://localhost:5678/webhook/lead-intake \
+curl -X POST <your-n8n-url>/webhook/lead-intake \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Jane Doe",
