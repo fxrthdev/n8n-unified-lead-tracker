@@ -39,6 +39,15 @@ curl -X POST http://localhost:5678/webhook/lead-intake \
     "message": "Initial website inquiry"
   }'
 ```
+## Connecting Real Lead Sources (Production)
+Because `localhost:5678` is only reachable on your machine, expose n8n publicly before connecting live tools:
+- **Testing / Demos:** Use a tunnel like **ngrok** or **Cloudflare Tunnel** to get a temporary HTTPS URL.
+- **Production:** Host n8n on **n8n Cloud** or a VPS with HTTPS, then replace `http://localhost:5678` with your live domain.
+
+Once live, paste the webhook URLs into your tools:
+- **Web Forms (Tally, Typeform, Webflow, Calendly, etc.):** Send a `POST` request to `https://<your-n8n-domain>/webhook/lead-intake`.
+- **Social DMs / Email Parsers (ManyChat, Meta Webhooks, etc.):** Send a `POST` request to `https://<your-n8n-domain>/webhook/lead-social`.
+
 ## Screenshots
 
 ### Workflow Canvas
